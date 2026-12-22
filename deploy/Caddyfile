@@ -1,0 +1,40 @@
+{
+	admin off
+	# A browser sends no server name when it opens an IP address, hence the default certificate.
+	default_sni {$DEFAULT_SNI}
+}
+
+# Caddy's own authority issues the certificate for an IP address and localhost, Let's Encrypt for a public domain.
+{$SITE_ADDRESS} {
+	encode
+
+	# What is not listed here is for the operator only. A new path in the application is thus protected by default.
+	@customer path / /_next/* /icon.svg /api/demo /api/tickets /api/tickets/*
+	@operator not path / /_next/* /icon.svg /api/demo /api/tickets /api/tickets/*
+
+	basic_auth @customer {
+		operator {$OPERATOR_HASH}
+		tester {$TESTER_HASH}
+	}
+	basic_auth @operator {
+		operator {$OPERATOR_HASH}
+	}
+
+	handle /api/* {
+		reverse_proxy app:8000
+	}
+	# The Next.js frontend pages are static files in the proxy image.
+	handle {
+		root /srv
+		try_files {path} {path}.html
+		header /_next/static/* Cache-Control "public, max-age=31536000, immutable"
+		header ?Cache-Control no-cache
+		file_server
+	}
+}
+
+# Langfuse has its own login and cannot run under a path, hence a separate port.
+{$DEFAULT_SNI}:3443 {
+	encode
+	reverse_proxy langfuse-web:3000
+}

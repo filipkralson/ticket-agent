@@ -1,0 +1,39 @@
+{
+  "properties": {
+    "rule": {
+      "description": "The rule from the FACTS that applies to the situation, including its condition.",
+      "title": "Rule",
+      "type": "string"
+    },
+    "comparison": {
+      "description": "The actual value from the order against the condition, e.g. “5 days, limit 14, met”.",
+      "title": "Comparison",
+      "type": "string"
+    },
+    "entitlement": {
+      "description": "What the customer is entitled to according to this comparison and which of it they want.",
+      "title": "Entitlement",
+      "type": "string"
+    },
+    "correct_action": {
+      "description": "The action that follows from the previous point.",
+      "enum": [
+        "reply_only",
+        "refund",
+        "replace",
+        "escalate"
+      ],
+      "title": "Correct Action",
+      "type": "string"
+    }
+  },
+  "required": [
+    "rule",
+    "comparison",
+    "entitlement",
+    "correct_action"
+  ],
+  "title": "IndependentDecision",
+  "type": "object",
+  "additionalProperties": false
+}

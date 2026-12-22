@@ -1,0 +1,45 @@
+{
+  "properties": {
+    "reason": {
+      "description": "A full sentence for the customer: which rule applies and how the number of days, the status and the type of goods fit it. Never just the name of the action.",
+      "title": "Reason",
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "reply_only",
+        "refund",
+        "replace",
+        "escalate"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "order_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The number of the order the action is about, otherwise null.",
+      "title": "Order Id"
+    },
+    "refund_eur": {
+      "description": "The refunded amount in EUR. 0 if no money is refunded.",
+      "title": "Refund Eur",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "reason",
+    "action",
+    "order_id",
+    "refund_eur"
+  ],
+  "title": "Decision",
+  "type": "object",
+  "additionalProperties": false
+}

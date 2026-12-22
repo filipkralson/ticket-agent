@@ -1,0 +1,28 @@
+{
+  "properties": {
+    "reason": {
+      "description": "One short sentence.",
+      "title": "Reason",
+      "type": "string"
+    },
+    "category": {
+      "enum": [
+        "order",
+        "return",
+        "defect",
+        "question",
+        "legal_threat",
+        "spam"
+      ],
+      "title": "Category",
+      "type": "string"
+    }
+  },
+  "required": [
+    "reason",
+    "category"
+  ],
+  "title": "Triage",
+  "type": "object",
+  "additionalProperties": false
+}

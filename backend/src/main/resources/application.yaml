@@ -1,0 +1,32 @@
+server:
+  port: 8000
+  address: ${HOST:127.0.0.1}
+spring:
+  main:
+    banner-mode: off
+logging:
+  level:
+    root: warn
+    ticketagent: info
+  pattern:
+    console: "%d{HH:mm:ss} %msg%n%ex"
+
+agent:
+  database: ${DATABASE:data/tickets.sqlite}
+  gateway:
+    url: ${LITELLM_URL:http://localhost:4000}
+    key: ${LITELLM_MASTER_KEY:}
+  ollama-url: ${OLLAMA_URL:http://localhost:11434}
+  models:
+    # The default is one local model for both roles: two do not fit on a 6 GB GPU and swapping them takes tens
+    # of seconds. With a larger GPU or an API choose another family for the judge, so that it does not share the
+    # agent's weaknesses.
+    worker: ${WORKER_MODEL:local/gemma4-e4b}
+    judge: ${JUDGE_MODEL:local/gemma4-e4b}
+    decision: ${DECISION_MODEL:}
+  decision-models: google/gemini-decision-2
+  langfuse:
+    url: ${LANGFUSE_BASE_URL:}
+    public-url: ${LANGFUSE_PUBLIC_URL:}
+    public-key: ${LANGFUSE_PUBLIC_KEY:}
+    secret-key: ${LANGFUSE_SECRET_KEY:}

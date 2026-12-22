@@ -1,0 +1,116 @@
+# Only the proxy is visible to the network. Other services have no port on the host.
+name: ticket-agent  # data volumes are named after it, regardless of the folder name
+
+include:
+  - path: deploy/langfuse.yml
+    project_directory: .
+
+services:
+  proxy:
+    build: ./frontend  # Caddy with the pages from Next.js
+    restart: unless-stopped
+    entrypoint: ["sh", "/proxy-start.sh"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set it in .env}
+      DEFAULT_SNI: ${DEFAULT_SNI:?set it in .env}
+      OPERATOR_PASSWORD: ${OPERATOR_PASSWORD:?set it in .env}
+      TESTER_PASSWORD: ${TESTER_PASSWORD:?set it in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "3443:3443"
+    volumes:
+      - ./deploy/proxy-start.sh:/proxy-start.sh:ro
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks: [front, trace]
+    depends_on:
+      - app
+
+  app:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      LITELLM_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set it in .env}
+      OLLAMA_URL: http://ollama:11434
+      DECISION_MODEL: ${DECISION_MODEL:-}
+      LANGFUSE_BASE_URL: http://langfuse-web:3000
+      LANGFUSE_PUBLIC_URL: https://${DEFAULT_SNI}:3443
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - tickets:/app/data
+    networks: [front, back, trace]
+    depends_on:
+      litellm:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+
+  # Evaluations are not a service, run them with: docker compose run --rm evals [suite …]
+  evals:
+    build: ./evals
+    profiles: [evals]
+    environment:
+      APP_URL: http://app:8000
+      LANGFUSE_BASE_URL: http://langfuse-web:3000
+      LANGFUSE_TIMEOUT: "30"  # Langfuse answers slowly while a model loads from disk
+      LANGFUSE_PUBLIC_URL: https://${DEFAULT_SNI}:3443
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+      TZ: ${TZ:-UTC}
+    networks: [back, trace]
+
+  # A single gateway to local models and APIs. Models are added in deploy/litellm.yaml.
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.113.7
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set it in .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes:
+      - ./deploy/litellm.yaml:/app/config.yaml:ro
+    networks: [back]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:4000/health/liveliness')"]
+      interval: 5s
+      start_period: 90s
+
+  ollama:
+    image: ollama/ollama:0.40.25
+    restart: unless-stopped
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      OLLAMA_KEEP_ALIVE: 10m
+    volumes:
+      - ollama:/root/.ollama
+    networks: [back]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      start_period: 30s
+
+  # Downloads the models on the first start and exits.
+  ollama-pull:
+    image: ollama/ollama:0.40.25
+    entrypoint: ["sh", "-ec", "ollama pull gemma4:e4b-it-qat && ollama pull bge-m3"]
+    environment:
+      OLLAMA_HOST: ollama:11434
+    networks: [back]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+networks:
+  front:
+  back:
+
+volumes:
+  tickets:
+  ollama:
+  caddy:

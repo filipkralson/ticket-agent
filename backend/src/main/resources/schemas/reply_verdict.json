@@ -1,0 +1,68 @@
+{
+  "$defs": {
+    "Claim": {
+      "properties": {
+        "claim": {
+          "description": "A factual claim or a promise from the reply.",
+          "title": "Claim",
+          "type": "string"
+        },
+        "support": {
+          "description": "supported: follows from the FACTS or the DECISION; contradicted: contradicts them; not_stated: made up.",
+          "enum": [
+            "supported",
+            "contradicted",
+            "not_stated"
+          ],
+          "title": "Support",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim",
+        "support"
+      ],
+      "title": "Claim",
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  "description": "Findings about the reply. They only describe it, the verdict is made elsewhere.",
+  "properties": {
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/Claim"
+      },
+      "title": "Claims",
+      "type": "array"
+    },
+    "announced_action": {
+      "description": "refund: promises that the customer will get money back; replace: promises a new item; escalate: hands the case over to a colleague or a technician; reply_only: only informs, or declines the request, for example refuses a refund.",
+      "enum": [
+        "reply_only",
+        "refund",
+        "replace",
+        "escalate"
+      ],
+      "title": "Announced Action",
+      "type": "string"
+    },
+    "answers_question": {
+      "description": "yes: concerns the customer's request, even if it declines it or asks for details; no: is about something else.",
+      "enum": [
+        "yes",
+        "no"
+      ],
+      "title": "Answers Question",
+      "type": "string"
+    }
+  },
+  "required": [
+    "claims",
+    "announced_action",
+    "answers_question"
+  ],
+  "title": "ReplyVerdict",
+  "type": "object",
+  "additionalProperties": false
+}

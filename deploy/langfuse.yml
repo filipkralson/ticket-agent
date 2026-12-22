@@ -1,0 +1,143 @@
+# Langfuse: traces and metrics. Based on the official docker-compose.yml, without host ports and the AI gateway.
+# To turn it off, edit docker-compose.yml: delete the include section, the trace network and the app service's
+# LANGFUSE_* variables.
+x-langfuse: &langfuse
+  restart: unless-stopped
+  networks: [trace, storage]
+  depends_on:
+    postgres: { condition: service_healthy }
+    clickhouse: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    seaweedfs: { condition: service_healthy }
+
+x-langfuse-env: &langfuse-env
+  NEXTAUTH_URL: https://${DEFAULT_SNI:?set it in .env}:3443
+  DATABASE_URL: postgresql://postgres:${LANGFUSE_DB_PASSWORD:?set it in .env}@postgres:5432/postgres
+  SALT: ${LANGFUSE_AUTH_SECRET:?set it in .env}
+  ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:?set it in .env}
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: ${LANGFUSE_DB_PASSWORD}
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_AUTH: ${LANGFUSE_DB_PASSWORD}
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_DB_PASSWORD}
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://seaweedfs:8333
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+
+services:
+  langfuse-web:
+    <<: *langfuse
+    image: langfuse/langfuse:4.101.0
+    mem_limit: 1500m
+    environment:
+      <<: *langfuse-env
+      HOSTNAME: 0.0.0.0
+      NEXTAUTH_SECRET: ${LANGFUSE_AUTH_SECRET}
+      AUTH_DISABLE_SIGNUP: "true"
+      # The first start creates the project, keys and operator account. A later password change in .env does not
+      # apply here.
+      LANGFUSE_INIT_ORG_ID: ticket-agent
+      LANGFUSE_INIT_ORG_NAME: Ticket agent
+      LANGFUSE_INIT_PROJECT_ID: ticket-agent
+      LANGFUSE_INIT_PROJECT_NAME: Ticket agent
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:?set it in .env}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:?set it in .env}
+      LANGFUSE_INIT_USER_EMAIL: operator@example.com
+      LANGFUSE_INIT_USER_NAME: operator
+      LANGFUSE_INIT_USER_PASSWORD: ${OPERATOR_PASSWORD:?set it in .env}
+
+  langfuse-worker:
+    <<: *langfuse
+    image: langfuse/langfuse-worker:4.101.0
+    mem_limit: 1500m
+    environment: *langfuse-env
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    networks: [trace]
+    environment:
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD}
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - langfuse-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      start_period: 60s
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.3.62.3
+    restart: unless-stopped
+    networks: [trace]
+    user: "101:101"
+    mem_limit: 3g  # otherwise it would take most of the memory Ollama needs
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_DB_PASSWORD}
+    volumes:
+      - langfuse-clickhouse:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8123/ping"]
+      interval: 5s
+      start_period: 60s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks: [trace]
+    command: ["--requirepass", "${LANGFUSE_DB_PASSWORD}", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - langfuse-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      start_period: 30s
+
+  # Storage of incoming events with an S3 interface. The first write creates the langfuse bucket.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.59
+    restart: unless-stopped
+    networks: [storage]
+    mem_limit: 1g
+    # Internal ports have no login, so they stay on 127.0.0.1. Only S3 is exposed.
+    command:
+      - server
+      - -dir=/data
+      - -ip=127.0.0.1
+      - -ip.bind=127.0.0.1
+      - -s3
+      - -s3.ip.bind=0.0.0.0
+      - -s3.port.iceberg=0
+      - -master.telemetry=false
+      - -master.volumeSizeLimitMB=1024
+      - -volume.max=0
+    environment:
+      AWS_ACCESS_KEY_ID: langfuse
+      AWS_SECRET_ACCESS_KEY: ${LANGFUSE_DB_PASSWORD}
+    volumes:
+      - langfuse-seaweedfs:/data
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      start_period: 60s
+
+networks:
+  trace:
+  storage:
+
+volumes:
+  langfuse-postgres:
+  langfuse-clickhouse:
+  langfuse-redis:
+  langfuse-seaweedfs:

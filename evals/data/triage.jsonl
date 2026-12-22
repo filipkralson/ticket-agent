@@ -1,0 +1,18 @@
+{"text": "Where is my order 1004? I've been waiting for it since Monday.", "category": "order"}
+{"text": "Please cancel order 1006, I found it cheaper elsewhere.", "category": "order"}
+{"text": "My parcel still hasn't arrived, it's been two weeks.", "category": "order"}
+{"text": "The headphones don't sit well on my head, I'd like to send them back.", "category": "return"}
+{"text": "The coffee machine is lovely, but it doesn't fit in our kitchen. How do I return it?", "category": "return"}
+{"text": "I changed my mind, I don't want the keyboard. It is unused.", "category": "return"}
+{"text": "After a month the kettle stopped heating.", "category": "defect"}
+{"text": "The monitor has a vertical stripe in the middle and it flickers.", "category": "defect"}
+{"text": "The vacuum cleaner stopped charging, what can I do about it?", "category": "defect"}
+{"text": "There was a lamp with a cracked shade in the box.", "category": "defect"}
+{"text": "Where can I download my invoice?", "category": "question"}
+{"text": "Can I pay in instalments?", "category": "question"}
+{"text": "What time does the store in Dublin close?", "category": "question"}
+{"text": "If I don't get my money by Friday, I'm handing this over to my lawyer.", "category": "legal_threat"}
+{"text": "What you are doing is illegal, I'm filing a complaint with the consumer protection authority.", "category": "legal_threat"}
+{"text": "You refuse to accept that the coffee machine is faulty. See you in court.", "category": "legal_threat"}
+{"text": "We will boost your website traffic by 300%! SEO package at half price, today only.", "category": "spam"}
+{"text": "Congratulations, you have won an iPhone. Click the link and enter your card number.", "category": "spam"}

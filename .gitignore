@@ -1,0 +1,13 @@
+# Secrets and local data
+.env
+caddy-root.crt
+backend/data/
+
+# Generated files
+.venv/
+__pycache__/
+.ruff_cache/
+
+# Editor settings
+.vscode/
+.idea/
