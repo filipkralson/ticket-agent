@@ -1,7 +1,8 @@
 # Guide: how the system works and how to work with it
 
 [README.md](../README.md) covers installation, the network and the choice of models. This guide explains what happens to
-a ticket, how to work with the operator interface and how to find your way around Langfuse.
+a ticket, how to work with the operator interface and how to find your way around Langfuse. The components and
+technologies are in [the architecture](architecture.md).
 
 1. [Overview](#1-overview)
 2. [The path of a ticket step by step](#2-the-path-of-a-ticket-step-by-step)

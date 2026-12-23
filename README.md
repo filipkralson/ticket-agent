@@ -4,7 +4,8 @@ A demo that handles customer tickets of an online shop. It finds the facts, deci
 replacements over to a human for approval. An LLM judge guards two of the steps and has evaluations of its own.
 
 **[The guide](docs/guide.md)** describes the workflow step by step, the operator's work, finding your way around Langfuse
-and troubleshooting.
+and troubleshooting. **[The architecture](docs/architecture.md)** shows the components, what happens after a click and the
+technologies used.
 
 ![Operator screen](docs/img/operator.png)
 
@@ -33,7 +34,7 @@ flowchart LR
 | [frontend](frontend) | pages in Next.js, served by the proxy |
 | [evals](evals) | connects Langfuse experiments with the application, initial cases and evaluators |
 | [deploy](deploy) | settings of the proxy, the model gateway and Langfuse |
-| [docs](docs) | guide and images |
+| [docs](docs) | guide, architecture and images |
 
 [docker-compose.yml](docker-compose.yml) runs everything. [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) describe the
 purpose and the look of the frontend.
@@ -63,17 +64,7 @@ The passwords are in `.env`. The first reply after a longer pause takes over a m
 
 ## Network and access
 
-```mermaid
-flowchart LR
-    U[Browser] -->|HTTPS 443| P[proxy: Caddy<br/>pages, certificate, login]
-    P -->|/api| A[app]
-    A --> L[litellm]
-    A -->|embeddings| O[ollama]
-    L --> O
-    L -->|only google/ models| G[Google AI]
-    P -->|port 3443| F[langfuse]
-    A -->|traces| F
-```
+[The component diagram](docs/architecture.md#components) shows all the connections.
 
 Only the proxy has ports on the host (80, 443 and 3443 for Langfuse; 80 redirects to HTTPS). The access rules are in the
 [Caddyfile](deploy/Caddyfile): what is not explicitly allowed for the tester is for the operator only.
