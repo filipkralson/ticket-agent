@@ -26,7 +26,7 @@ import ticketagent.domain.Status;
 import ticketagent.domain.Triage;
 import ticketagent.domain.Verdict;
 
-/** Single steps for evaluations (evals/run.py). Only inside the container network, see {@link PathGuard}. */
+/** Single steps for evaluations (the evals folder). Only inside the container network, see {@link PathGuard}. */
 @RestController
 @RequestMapping("/internal")
 class InternalController {
@@ -43,7 +43,11 @@ class InternalController {
     record Text(String text) {}
 
     record Settings(
-            Models models, List<String> decisionModels, Map<String, Integer> prompts, boolean labelFound) {}
+            Models models,
+            List<String> chatModels,
+            List<String> decisionModels,
+            Map<String, Integer> prompts,
+            boolean labelFound) {}
 
     record Found(List<String> articles) {}
 
@@ -64,7 +68,11 @@ class InternalController {
     Settings settings(@RequestParam(defaultValue = Prompts.PRODUCTION) String label) {
         prompts.refresh(label);
         return new Settings(
-                models.defaults(), models.decisionModels(), prompts.versions(label), prompts.hasLabel(label));
+                models.defaults(),
+                models.chatModels(),
+                models.decisionModels(),
+                prompts.versions(label),
+                prompts.hasLabel(label));
     }
 
     /** Uploads the prompts missing from Langfuse. */

@@ -1,13 +1,13 @@
-{"query": "the customer does not want the goods and wants to send them back", "article": "returns"}
-{"query": "how long do I have to withdraw from a purchase", "article": "returns"}
-{"query": "unpacked in-ear headphones return", "article": "hygiene"}
-{"query": "the kettle stopped working", "article": "warranty"}
-{"query": "faulty product exchange for a new one", "article": "warranty"}
-{"query": "parcel has not arrived for two weeks", "article": "shipping"}
-{"query": "how long does delivery take", "article": "shipping"}
-{"query": "cancel an order before it ships", "article": "cancellation"}
-{"query": "where do I download the tax document", "article": "invoice"}
-{"query": "change the VAT number on an invoice", "article": "invoice"}
-{"query": "paying in instalments", "article": "payment"}
-{"query": "opening hours Dublin", "article": "store"}
-{"query": "returning earbuds", "article": "hygiene"}
+{"input": {"query": "the customer does not want the goods and wants to send them back"}, "expected_output": {"article": "returns"}, "metadata": {}}
+{"input": {"query": "how long do I have to withdraw from a purchase"}, "expected_output": {"article": "returns"}, "metadata": {}}
+{"input": {"query": "unpacked in-ear headphones return"}, "expected_output": {"article": "hygiene"}, "metadata": {}}
+{"input": {"query": "the kettle stopped working"}, "expected_output": {"article": "warranty"}, "metadata": {}}
+{"input": {"query": "faulty product exchange for a new one"}, "expected_output": {"article": "warranty"}, "metadata": {}}
+{"input": {"query": "parcel has not arrived for two weeks"}, "expected_output": {"article": "shipping"}, "metadata": {}}
+{"input": {"query": "how long does delivery take"}, "expected_output": {"article": "shipping"}, "metadata": {}}
+{"input": {"query": "cancel an order before it ships"}, "expected_output": {"article": "cancellation"}, "metadata": {}}
+{"input": {"query": "where do I download the tax document"}, "expected_output": {"article": "invoice"}, "metadata": {}}
+{"input": {"query": "change the VAT number on an invoice"}, "expected_output": {"article": "invoice"}, "metadata": {}}
+{"input": {"query": "paying in instalments"}, "expected_output": {"article": "payment"}, "metadata": {}}
+{"input": {"query": "opening hours Dublin"}, "expected_output": {"article": "store"}, "metadata": {}}
+{"input": {"query": "returning earbuds"}, "expected_output": {"article": "hygiene"}, "metadata": {}}

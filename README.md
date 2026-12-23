@@ -31,7 +31,7 @@ flowchart LR
 |---|---|
 | [backend](backend) | API, workflow and model calls in Spring Boot |
 | [frontend](frontend) | pages in Next.js, served by the proxy |
-| [evals](evals) | evaluations in Python and their cases |
+| [evals](evals) | connects Langfuse experiments with the application, initial cases and evaluators |
 | [deploy](deploy) | settings of the proxy, the model gateway and Langfuse |
 | [docs](docs) | guide and images |
 
@@ -122,7 +122,7 @@ If you know this kind of project from Python, these are the counterparts:
 | LangGraph | LangGraph4j | a community project, not by the authors of LangGraph |
 | Langfuse SDK | langfuse-java and OpenTelemetry | the Java client handles prompts and scores, OpenTelemetry sends traces |
 | FastAPI, Pydantic | Spring MVC, Jackson | |
-| evaluations | stay in Python | the Java client has no Langfuse experiments |
+| running experiments | stays in Python | the Java client has no Langfuse experiments |
 
 ## Local, or through an API
 
@@ -187,19 +187,11 @@ The integration is in
 ## Prompts
 
 The prompts of the agent and the checks are edited in Langfuse in the Prompts section, without rebuilding the application.
-This uploads them the first time:
-
-```bash
-docker compose run --rm evals --publish-prompts
-```
-
-The command only adds missing prompts and does not overwrite your edits. A safe way to change one:
+The `evals` container uploads them on the first start and never overwrites your edits. A safe way to change one:
 
 1. Save a new version in Langfuse and give it the label `staging`, not `production`.
-2. Measure it. Prompts without the `staging` label come from production:
-   ```bash
-   docker compose run --rm evals workflow --prompt-label staging
-   ```
+2. Measure it: run an experiment on the `workflow` dataset with `"prompt_label": "staging"` in the config. Prompts without
+   the `staging` label come from production.
 3. Compare the experiments in Langfuse and only then move the `production` label to the new version. The very next ticket
    uses it. Move the label to an older version to go back.
 
@@ -246,29 +238,33 @@ amount.
 
 ## Evaluations
 
-Evaluations run as experiments in Langfuse, the “Evaluations in Langfuse” link on the Overview page leads there.
+Evaluations are managed in Langfuse, the “Evaluations in Langfuse” link on the Overview page leads there.
+**[The guide to evaluations](docs/guide.md#finding-your-way-around-evaluations)** explains what each section of the menu is
+for and where to start.
 
-- **Cases** are in datasets. The files in [evals/data](evals/data) fill them the first time, then you can edit and add
-  cases directly in Langfuse, for example from a real ticket. The `--sync` option restores the original cases from the
-  files and keeps the added ones.
-- **Every run** is an experiment with scores for each case and a summary. Two runs can be compared side by side and every
-  case has a trace with everything the models received and returned.
-- **Ticket metrics** are separated by a filter: tickets have the Langfuse environment `default`, experiments
-  `sdk-experiment`. The Langfuse home page adds up both by default.
+| Part | Where in Langfuse |
+|---|---|
+| cases | **Datasets**, you can add one from a real ticket |
+| scoring code and the rules that assign it to datasets | **Evaluators** |
+| starting a run, results and their comparison | **Experiments** |
 
-A run is started from the command line. [run.py](evals/run.py) calls single steps of the backend through the internal
-`/internal` addresses, which the proxy does not expose. Without options the default models from `.env` are used, not those
-chosen by the operator:
+Langfuse cannot run the application itself. **Run experiment** therefore calls the `evals` container through a webhook,
+[server.py](evals/server.py) sends the cases through the backend and Langfuse scores the outputs. The container is not
+reachable from outside, just like the `/internal` addresses of the backend that it uses.
 
-```bash
-docker compose run --rm evals
-```
+On the first start `evals` fills an empty Langfuse with prompts, [cases](evals/data) and [evaluators](evals/evaluators) and
+connects it to the LiteLLM gateway, so the Playground and LLM evaluators work too. From then on the versions in Langfuse
+apply, the files are only the initial content.
 
-Only selected suites or another model:
+**Set up once:** Langfuse has no API for the webhook of a dataset. In a new installation fill it in for each of the five
+datasets, [the guide shows how](docs/guide.md#run-evaluations).
 
-```bash
-docker compose run --rm evals judge_decision judge_reply --judge-model google/gemini-flash-lite --decision-model ""
-```
+Evaluators run in the Langfuse worker without a sandbox (`insecure-local`), so anyone who can edit them can run code there.
+That is acceptable here because sign-up is off and the operator is the only user. With more users set up
+[an isolated executor](https://langfuse.com/self-hosting/configuration/code-evaluators).
+
+Tickets have the Langfuse environment `default`, experiments `sdk-experiment`. The Langfuse home page adds up both by
+default.
 
 | Suite | What it measures | Local Gemma only | With the decision model |
 |---|---|---|---|
@@ -279,8 +275,8 @@ docker compose run --rm evals judge_decision judge_reply --judge-model google/ge
 | `workflow` | outcome, action, tools and text of the whole path | 16/16, median 15 s | 16/16, median 8 s |
 
 A dangerous mistake means that a reply was sent automatically although a human should have seen it. There was none in
-these runs. Measured on 22 December 2026, both the agent and the checks used `local/gemma4-e4b`. The option
-`--decision-model ""` turns the decision model off.
+these runs. Measured on 22 December 2026, both the agent and the checks used `local/gemma4-e4b`. An empty
+`decision_model` in the config turns the decision model off.
 
 With the agent `google/gemini-flash-lite` and the decision model, a complete run passed 16/16 with a median of 12 s. That
 was before the last change of the action definitions. After it 10 of 16 cases finished, all correct, and the rest hit the

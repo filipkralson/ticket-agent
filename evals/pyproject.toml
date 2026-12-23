@@ -1,7 +1,7 @@
 [project]
 name = "ticket-agent-evals"
 version = "1.0.0"
-description = "Ticket agent evaluations as experiments in Langfuse"
+description = "Runs Langfuse experiments through the ticket agent"
 requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.28",

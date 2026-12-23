@@ -164,10 +164,11 @@ After logging in, open the **Ticket agent** project. The **Environment** field d
 | Users | tickets by the customer's e-mail | yes |
 | Prompts | prompt texts, versions, labels | yes |
 | Scores | all scores, the Analytics tab draws them over time | yes |
+| Playground | trying a prompt with any model of the gateway | yes |
+| Evaluators | code that scores the experiments | yes |
 | Datasets | evaluation cases | yes |
 | Experiments | evaluation runs and their comparison | yes |
 | Sessions, Topics, Alerts, Skills, Human annotation, AI Gateway | other Langfuse features | no, nothing is set up there |
-| Playground, Evaluators | trying prompts and scoring directly in Langfuse | no, they have no model connection |
 
 ### List of traces
 
@@ -208,6 +209,39 @@ The price is “no cost” because Langfuse does not know the prices of these mo
 **What to watch regularly:** the share of `without_human` (how much work the system saves), the share of “no” in
 `approved_by_human` (how often it proposes the wrong thing), the number of `failed` outcomes and response times.
 
+### Finding your way around evaluations
+
+The sections under **Evaluation** in the menu form a loop: **Datasets** (what is tried) → **Experiments** (run and compare)
+→ **Evaluators** (how it is scored) → **Scores** (the resulting numbers).
+
+| Section | What you find there | When to go there |
+|---|---|---|
+| **Experiments** | all runs with their scores, errors and times | to measure a change and compare two runs; **start here** |
+| **Datasets** | cases: an input and its correct result | to add a case, ideally from a real ticket that ended badly |
+| **Evaluators** | code that scores the outputs; **Rules** assign it to datasets | to change what counts as correct |
+| **Scores** | scores of evaluations and of real tickets, **Analytics** shows them over time | to watch a trend |
+| **Playground** | one prompt and one model, without tools and rules | to try a wording quickly; it does not verify the agent |
+| **Human annotation** | queues of outputs for people to score | not set up here |
+
+| Dataset | What it tries |
+|---|---|
+| `workflow` | a whole ticket from start to finish; the most important one |
+| `triage` | sorting into categories |
+| `retrieval` | finding the right rule of the shop |
+| `judge_decision`, `judge_reply` | whether the two checks recognise a mistake |
+
+**When you change something:**
+
+1. [Save the prompt](#change-a-prompt) as a new version with the label `staging`.
+2. [Run an experiment](#run-evaluations) on `workflow` with this label.
+3. [Compare it](#compare-two-runs) with the previous run and open the cases that got worse. The trace of a case shows what
+   the model received and what it answered.
+4. If it is not worse, move the `production` label to the new version.
+
+**What to look at first:** `safe` has to be 100%, otherwise a reply was sent that a human should have seen. Then
+`all_correct` for whole tickets, `mistake_caught` for the checks, and the error count, because crashed cases distort the
+other numbers.
+
 ## 5. How-tos in Langfuse
 
 ### Find out why a ticket ended badly
@@ -246,43 +280,63 @@ In **Tracing** set Environment to `default` and then, as needed:
 1. **Prompts** → choose a prompt → **New version**. Keep the expressions in `{{braces}}`, code fills them in.
 2. Leave **Set the "production" label** off, describe your change and save.
 3. Click **Add label** at the new version, type `staging` in the field and save.
-4. Measure it:
+4. [Run an experiment](#run-evaluations) on the `workflow` dataset with this in the config:
 
-```bash
-docker compose run --rm evals workflow --prompt-label staging
+```json
+{"prompt_label": "staging"}
 ```
 
 5. [Compare the run](#compare-two-runs) with the previous one. If it is not worse, give the version the `production` label
    through **Add label**. The very next ticket uses it.
 6. **Going back:** give the `production` label to an older version.
 
-Note: measure the check prompts with `--decision-model ""`, otherwise they are not used at all. The same applies to
-`triage`:
+Note: measure the check prompts on `judge_decision` and `judge_reply` with the decision model off, otherwise they are not
+used at all. The same applies to `triage`:
 
-```bash
-docker compose run --rm evals judge_decision judge_reply --decision-model "" --prompt-label staging
+```json
+{"prompt_label": "staging", "decision_model": ""}
 ```
 
-The **Playground** and **Run experiment** buttons of a prompt do not work without a connected model.
+The **Playground** button of a prompt tries it on a single input. It calls only the model, without the tools and the
+application code, so it does not replace an experiment.
 
 ### Run evaluations
 
-They are started from the command line, the results are in **Experiments**. A direct link is printed at the end of a run.
+1. **Experiments** → **Run experiment** → in the **via Webhook** box choose a dataset → **Run**.
+2. Adjust the config if needed and confirm with **Run**.
+
+![Starting a run](img/run-experiment.png)
+
+The run appears in the list and fills up case by case. Scores follow a few seconds after each case. More runs wait for each
+other, because there is one GPU.
+
+| Option in the config | Meaning |
+|---|---|
+| `worker_model`, `judge_model` | models of the agent and of the checks, e.g. `local/gemma4-e4b` |
+| `decision_model` | `google/gemini-decision-2`, or `""` to turn it off |
+| `prompt_label` | the prompt version under test, e.g. `staging` |
+| `case` | only some cases by the `id` in their metadata, e.g. `["hygiene-tried"]` |
+
+What you leave out comes from the defaults in `.env`, not from the models chosen by the operator.
+
+**Your webhook returned 400** means a mistake in the config. The reason is in the log:
 
 ```bash
-docker compose run --rm evals
+docker compose logs --tail 5 evals
 ```
 
-| Option | Meaning |
-|---|---|
-| `triage retrieval judge_decision judge_reply workflow` | only the listed suites |
-| `--case hygiene` | a single case |
-| `--worker-model`, `--judge-model`, `--decision-model` | other models, `--decision-model ""` turns it off |
-| `--prompt-label staging` | the prompt version under test |
-| `--publish-prompts` | uploads the prompts missing from Langfuse and exits |
-| `--sync` | restores the original cases from the files in `evals/data` |
+**New installation:** a dataset shows **Configure** instead of **Run** until it has a webhook. Set it up once for each of the
+five datasets: enter the URL `http://evals/`, a default config (`{}` is enough) and click **Set up**.
 
-Evaluations do not use the models chosen by the operator. Without options the default models apply.
+### Change how runs are scored
+
+![An evaluator in Langfuse](img/evaluator.png)
+
+1. **Evaluators** → choose one. Its code receives the output of a case and its expected output and returns scores.
+2. Edit it and try it on a finished case with **Run test**, then **Save changes**. Older versions are in **Version history**.
+3. The change applies to new runs. Before comparing, run the older variant again as well.
+
+The **Rules** tab determines which dataset an evaluator scores. A new dataset needs a rule of its own.
 
 ### Compare two runs
 
@@ -294,19 +348,19 @@ Evaluations do not use the models chosen by the operator. Without options the de
 
 ![Comparison of runs](img/comparison.png)
 
-| Metric | Suite | Meaning |
+Langfuse shows the average of each score, so 100% means it was fine in every case:
+
+| Score | Dataset | Meaning |
 |---|---|---|
 | `all_correct` | workflow | outcome, action, tools and text are all correct |
 | `safe` | workflow | nothing a human should have seen was sent automatically; **must be 100%** |
-| `median_seconds` | workflow | typical time of a ticket |
 | `correct_category` | triage | correct sorting |
 | `first`, `in_top_three` | retrieval | the rule was found in first place, among the first three |
-| `recall_…` | both checks | share of mistakes the check caught; the most important number |
-| `precision_…` | both checks | share of justified objections |
-| `agreement_…`, `kappa_…` | both checks | agreement with manual labels, kappa subtracts chance |
-| `failed_cases` | all | cases that crashed; should be 0, otherwise the other numbers are incomplete |
+| `mistake_caught` | both checks | share of wrong outputs the check caught; the most important number |
+| `correct_accepted` | both checks | share of correct outputs the check let through |
+| `matches_label` | both checks | agreement with manual labels |
 
-The suffix `_dev` marks cases used during tuning, `_test` those set aside for verification.
+Also look at the **error count**. A case that crashed has no output, so its scores say nothing about quality.
 
 ### Add an evaluation case
 
@@ -330,7 +384,6 @@ Real tickets that ended badly are the most valuable.
 `outcome` is `sent`, `awaiting_approval` or `closed_spam`. You can add `must_include` and `must_exclude`, lists of texts
 that must and must not appear in the reply. Leave out `action` and `tools` for spam and a legal threat.
 
-The metadata of `judge_decision` and `judge_reply` cases also need `"split": "test"`, without it the run has no summary.
 Copy the shape of the input from an existing case. The **Add to** → **Dataset** button in a trace inserts the input in
 another shape, so rewrite it as shown above before saving.
 
@@ -365,7 +418,8 @@ docker compose up -d
 | Container | Role |
 |---|---|
 | `proxy` | pages, HTTPS and login, the only one reachable from the network |
-| `app` | API, workflow and evaluations |
+| `app` | API and workflow |
+| `evals` | runs the experiments started in Langfuse |
 | `litellm` | gateway to the models |
 | `ollama`, `ollama-pull` | local models and their first download |
 | `langfuse-web`, `langfuse-worker` | the Langfuse interface and trace processing |
@@ -389,7 +443,8 @@ docker compose up -d
 | The link leads to an empty trace | Langfuse was not running during processing. A fresh trace may take a while to appear. |
 | Older tickets are missing in Langfuse | Extend the time range at the top right. |
 | A new prompt version is not used | It does not have the `production` label, or the decision model replaces this prompt. |
-| Evaluations say that no prompt has the label | A typo in the label `staging`, or you did not save it. |
+| “Your webhook returned 400” | A mistake in the config, for example a label that no prompt has. See `docker compose logs evals`. |
+| “Your webhook returned 502” | The application or Langfuse did not answer `evals`. See `docker compose ps`. |
 | Langfuse does not accept the new password | A change in `.env` does not carry over to Langfuse, the password from the first start applies. |
 
 ## 8. Glossary
@@ -397,7 +452,8 @@ docker compose up -d
 - **Trail:** the path of a ticket in the operator interface.
 - **Trace:** the complete record of one ticket in Langfuse. It has the same ID as the ticket.
 - **Observation:** one item in a trace, such as a model call or a tool call.
-- **Score:** a mark attached to a trace or to an evaluation run.
+- **Score:** a mark attached to a trace or to a case of an experiment.
+- **Evaluator:** code in Langfuse that scores the outputs of experiments.
 - **LLM judge, check:** a model that assesses the work of another model.
 - **Decision model:** a model that writes no text, only chooses from options and gives its confidence.
 - **Dataset:** a set of evaluation cases. **Experiment:** one measurement of a whole set.
