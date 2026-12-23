@@ -1,4 +1,4 @@
-# Ticket agent: Spring AI, LangGraph4j and local models
+<h1><img src="docs/img/banner.png" width="100%" alt="Ticket agent"></h1>
 
 A demo that handles customer tickets of an online shop. It finds the facts, decides, writes a reply and hands refunds and
 replacements over to a human for approval. An LLM judge guards two of the steps and has evaluations of its own.

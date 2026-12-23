@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img">
+  <title>Ticket agent</title>
+  <!-- a docket clipped to the rail; the steps of the agent end in a tick -->
+  <rect width="128" height="128" rx="20" fill="#123a31"/>
+  <path fill="#c5d3cc" d="M0 28h128v10H0z"/>
+  <path fill="#fff" d="M28 33h72v79H28z"/>
+  <path fill="#ffb21a" d="M50 18h28v28H50z"/>
+  <path fill="none" stroke="#123a31" stroke-width="8" stroke-linejoin="round" d="M43 78l15 17 27-34"/>
+  <g fill="#123a31"><circle cx="43" cy="78" r="8"/><circle cx="58" cy="95" r="8"/><circle cx="85" cy="61" r="8"/></g>
+</svg>
